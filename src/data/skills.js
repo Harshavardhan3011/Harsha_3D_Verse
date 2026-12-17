@@ -1,0 +1,75 @@
+export const skills = [
+  { name: "AI / RAG", category: "Programming", desc: "ResearchMind: evidence-backed retrieval, paper extraction and citation checking." },
+  { name: "Gemini", category: "Programming", desc: "AI Mystery Room and MacroSnap: model integration and structured responses." },
+  { name: "Next.js", category: "Frontend", desc: "Dragon Up and NovaEdge: routes, responsive interfaces and server-side features." },
+  { name: "TypeScript", category: "Programming", desc: "NovaEdge and RUDRA: typed application and bot architecture." },
+  { name: "Node.js", category: "Programming", desc: "Placement Prediction and AI Mystery Room: backend API development." },
+  { name: "PostgreSQL", category: "Database", desc: "RiskLens: relational persistence and authenticated operational APIs." },
+  { name: "FastAPI", category: "Programming", desc: "ResearchMind: API layer for research workflows." },
+  // Frontend
+  { name: "Three.js", category: "Frontend", desc: "3D rendering for the portfolio scene." },
+  { name: "React Three Fiber", category: "Frontend", desc: "React components that drive the Three.js scene." },
+  { name: "Drei", category: "Frontend", desc: "Reusable helpers for React Three Fiber." },
+  { name: "GSAP", category: "Frontend", desc: "Scroll-triggered animations and transitions in the portfolio." },
+  { name: "Lenis", category: "Frontend", desc: "Smooth scrolling in the 3D portfolio." },
+  { name: "Framer Motion", category: "Frontend", desc: "Component and interaction animations in the portfolio." },
+  { name: "React Router", category: "Frontend", desc: "Client-side routing in the portfolio and RESEARCHMIND." },
+  { name: "Zustand", category: "Frontend", desc: "Shared UI state in the portfolio and RESEARCHMIND." },
+  { name: "TanStack Query", category: "Frontend", desc: "Server state and data fetching in RESEARCHMIND." },
+  { name: "Axios", category: "Frontend", desc: "HTTP requests in JANASEVA AI and RESEARCHMIND." },
+  { name: "Formik", category: "Frontend", desc: "Form state in Feedback Form." },
+  { name: "Yup", category: "Frontend", desc: "Validation schemas in Feedback Form." },
+  { name: "React Hook Form", category: "Frontend", desc: "Form state and validation in JANASEVA AI." },
+  { name: "Zod", category: "Frontend", desc: "Form and API schema validation in JANASEVA AI." },
+  { name: "React", category: "Frontend", desc: "Component structures, react-hooks state handling, and R3F interactive setups." },
+  { name: "JavaScript", category: "Frontend", desc: "ES6 async loops, DOM logic flows, and runtime variable checks." },
+  { name: "HTML5", category: "Frontend", desc: "Accessible nodes markup, clean layouts, and SEO structural tags." },
+  { name: "CSS3", category: "Frontend", desc: "Flex, Grid, custom animations, keyframe transitions, and media queries." },
+  { name: "Tailwind CSS", category: "Frontend", desc: "Utility-first rapid prototyping, theme overrides, and responsive grids." },
+  { name: "Bootstrap", category: "Frontend", desc: "Responsive layout blocks and pre-styled dashboard elements." },
+
+  // Programming
+  { name: "Express", category: "Programming", desc: "REST APIs in JANASEVA AI, Placement Prediction and AI Mystery Room." },
+  { name: "Flask", category: "Programming", desc: "Python web application framework in Skill Gap Analyzer." },
+  { name: "Streamlit", category: "Programming", desc: "Interactive Python interface in MacroSnap." },
+  { name: "Prisma", category: "Programming", desc: "PostgreSQL data access and migrations in RiskLens." },
+  { name: "Discord.js", category: "Programming", desc: "Discord bot commands and event handling in RUDRA." },
+  { name: "APScheduler", category: "Programming", desc: "Scheduled notifications in StudyBot." },
+  { name: "Sentence Transformers", category: "Programming", desc: "Semantic embeddings for paper retrieval in RESEARCHMIND." },
+  { name: "NumPy", category: "Programming", desc: "Numerical processing in RESEARCHMIND." },
+  { name: "Python", category: "Programming", desc: "Data structures, scripting, algorithm flows, and object-oriented scripts." },
+  { name: "C", category: "Programming", desc: "Pointer logic, low-level compilations, and memory block checks." },
+
+  // Database
+  { name: "SQLite", category: "Database", desc: "Embedded storage in RESEARCHMIND, Skill Gap Analyzer and StudyBot." },
+  { name: "MongoDB", category: "Database", desc: "Data persistence in AI Mystery Room." },
+  { name: "PGlite", category: "Database", desc: "Embedded PostgreSQL for local development of JANASEVA AI." },
+  { name: "SQL", category: "Database", desc: "Relational query language syntax, joins, indexes, and tables structure." },
+  { name: "MySQL", category: "Database", desc: "Schema creations, normalizations, transactions, and index management." },
+
+  // Tools
+  { name: "Supabase", category: "Tools", desc: "Hosted PostgreSQL and private file storage for JANASEVA AI." },
+  { name: "Render", category: "Tools", desc: "Hosts the RESEARCHMIND demo and the JANASEVA AI API." },
+  { name: "Docker", category: "Tools", desc: "Packages the RESEARCHMIND and JANASEVA AI deployments." },
+  { name: "GitHub Actions", category: "Tools", desc: "Runs the scheduled scheme discovery worker for JANASEVA AI." },
+  { name: "Firebase", category: "Tools", desc: "Used in HRMS and Dragon Up." },
+  { name: "Vite", category: "Tools", desc: "Development server and production builds for the portfolio and React projects." },
+  { name: "npm", category: "Tools", desc: "Dependency management and project scripts." },
+  { name: "EmailJS", category: "Tools", desc: "Browser SDK for the portfolio contact form." },
+  { name: "Twilio", category: "Tools", desc: "Messaging integration in MacroSnap." },
+  { name: "Discord", category: "Tools", desc: "Platform for RUDRA and Ryu notifications." },
+  { name: "Vitest", category: "Tools", desc: "JavaScript testing in RESEARCHMIND." },
+  { name: "Pytest", category: "Tools", desc: "Backend tests in RESEARCHMIND." },
+  { name: "Git", category: "Tools", desc: "Commit version tracking, branch hooks, and pull request reviews." },
+  { name: "GitHub", category: "Tools", desc: "Cloud repository directories, collaborative reviews, and pages hosting." },
+  { name: "Vercel", category: "Tools", desc: "Static/serverless continuous deployments, domains, and build configurations." },
+
+  // CS Core
+  { name: "OOP", category: "CS Core", desc: "Object-oriented principles: encapsulation, polymorphism, inheritance." },
+  { name: "DBMS", category: "CS Core", desc: "Data modeling paradigms, ACID compliance, and relational indexes." },
+
+  // Soft Skills
+  { name: "Problem-solving", category: "Soft Skills", desc: "Analytical breakdown of logic problems, debugging speed, and structural layouts." },
+  { name: "Communication", category: "Soft Skills", desc: "Expressive team updates, documentation writing, and tech alignments." },
+  { name: "Adaptable", category: "Soft Skills", desc: "Fast intake of new libraries (like Three.js/R3F), and prompt engineering." }
+];

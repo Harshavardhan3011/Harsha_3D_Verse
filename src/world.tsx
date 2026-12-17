@@ -1,0 +1,215 @@
+import {useEffect,useRef,useState} from 'react'
+import {Canvas,useFrame,useThree} from '@react-three/fiber'
+import {Loader,Sky} from '@react-three/drei'
+import {Physics,RigidBody,CapsuleCollider,useRapier,type RapierRigidBody,type RapierCollider} from '@react-three/rapier'
+import {Euler,Raycaster,Vector2,Vector3} from 'three'
+import {layout} from './data/directory'
+import {useHouse,touch} from './state'
+import {House} from './house'
+
+type Point={x:number,z:number}
+const spawn={x:0,z:12}
+const motion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
+const keysForWalk=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright']
+
+function Mansion(){
+ const body=useRef<RapierRigidBody>(null)
+ const collider=useRef<RapierCollider>(null)
+ const {world}=useRapier()
+ const {camera,gl,scene}=useThree()
+ const controller=useRef<ReturnType<typeof world.createCharacterController>|null>(null)
+ const [door,setDoor]=useState<string|null>(null)
+ const doorRef=useRef<string|null>(null)
+ const position=useRef<Point>({...spawn})
+ const route=useRef<Point[]>([])
+ const view=useRef({yaw:0,pitch:.08})
+ const input=useRef(new Set<string>())
+ const velocity=useRef(new Vector2())
+ const entered=useRef(false)
+ const ray=useRef(new Raycaster())
+ const angles=useRef(new Euler(0,0,0,'YXZ'))
+
+ useEffect(()=>{
+  const control=world.createCharacterController(.026)
+  controller.current=control
+  useHouse.setState({ready:true})
+  return ()=>{world.removeCharacterController(control);controller.current=null;useHouse.setState({ready:false})}
+ },[world])
+
+ function toggle(id:string){
+  const r=layout.find(room=>room.id===id)
+  if(!r)return
+  const p=position.current
+  if(doorRef.current===id&&Math.abs(p.x-r.side*2.7)<.65&&Math.abs(p.z-r.z)<1.35)return
+  doorRef.current=doorRef.current===id?null:id
+  setDoor(doorRef.current)
+ }
+
+ useEffect(()=>{
+  const canvas=gl.domElement
+  function keydown(e:KeyboardEvent){
+   if(useHouse.getState().panel||e.altKey||e.ctrlKey||e.metaKey||!(e.target===document.body||e.target===canvas))return
+   const key=e.key.toLowerCase()
+   if(keysForWalk.includes(key)){e.preventDefault();input.current.add(key);route.current=[]}
+   if(e.repeat)return
+   if(key==='e'){
+    ray.current.setFromCamera(new Vector2(),camera)
+    for(const hit of ray.current.intersectObjects(scene.children,true)){
+     if(hit.distance>5)break
+     let obj:typeof hit.object|null=hit.object
+     while(obj){if(obj.userData.interact){obj.userData.interact();return}obj=obj.parent}
+     if(hit.object.type==='Mesh')break
+    }
+    if(useHouse.getState().location==='Living Room')useHouse.setState({panel:{room:'hub'}})
+   }
+   if(key==='p'&&useHouse.getState().inside)canvas.requestPointerLock?.()
+  }
+  const keyup=(e:KeyboardEvent)=>input.current.delete(e.key.toLowerCase())
+  const blur=()=>input.current.clear()
+  let pointer:{x:number,y:number,id:number}|null=null
+  let drag=0
+  const down=(e:PointerEvent)=>{if(e.button!==0)return;pointer={x:e.clientX,y:e.clientY,id:e.pointerId};drag=0}
+  const move=(e:PointerEvent)=>{
+   const locked=document.pointerLockElement===canvas
+   if(!locked&&pointer?.id!==e.pointerId)return
+   const x=locked?e.movementX:e.clientX-pointer!.x
+   const y=locked?e.movementY:e.clientY-pointer!.y
+   if(pointer){pointer.x=e.clientX;pointer.y=e.clientY}
+   drag+=Math.abs(x)+Math.abs(y)
+   if(!useHouse.getState().inside)return
+   route.current=[]
+   view.current.yaw-=x*.003
+   view.current.pitch=Math.max(-1.2,Math.min(1.2,view.current.pitch-y*.003))
+  }
+  const up=()=>{pointer=null}
+  const lock=()=>useHouse.setState({locked:document.pointerLockElement===canvas})
+  const click=(e:MouseEvent)=>{if(drag>7){e.stopImmediatePropagation();drag=0}}
+  window.addEventListener('keydown',keydown)
+  window.addEventListener('keyup',keyup)
+  window.addEventListener('blur',blur)
+  canvas.addEventListener('pointerdown',down)
+  window.addEventListener('pointermove',move)
+  window.addEventListener('pointerup',up)
+  window.addEventListener('pointercancel',up)
+  canvas.addEventListener('click',click,true)
+  document.addEventListener('pointerlockchange',lock)
+  return ()=>{
+   window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',blur)
+   canvas.removeEventListener('pointerdown',down);window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up)
+   canvas.removeEventListener('click',click,true);document.removeEventListener('pointerlockchange',lock)
+  }
+ },[camera,gl,scene])
+
+ useEffect(()=>{
+ const applyRoute=(next:ReturnType<typeof useHouse.getState>,prev:ReturnType<typeof useHouse.getState>)=>{
+  if(next.sequence===prev.sequence)return
+  const p=position.current
+  const old=layout.find(r=>Math.abs(p.x)>2.65&&r.side*p.x>0&&Math.abs(r.z-p.z)<3.5)
+  const dest=layout.find(r=>r.id===next.target)
+  if(next.target==='outside'){
+   route.current=[]
+   position.current={...spawn}
+   body.current?.setTranslation({x:spawn.x,y:.84,z:spawn.z},true)
+   view.current={yaw:0,pitch:.08}
+   entered.current=false
+   return
+  }
+  if(!entered.current){entered.current=true;position.current={...spawn}}
+  const way:Point[]=[]
+  if(old)way.push({x:p.x,z:old.z},{x:0,z:old.z})
+  if(p.z>0)way.push({x:0,z:2},{x:0,z:-2})
+  if(dest)way.push({x:0,z:dest.z},{x:dest.side*4.4,z:dest.z})
+  else way.push({x:0,z:-2})
+  if(motion()){
+   const end=way.at(-1)!
+   position.current=end
+   body.current?.setTranslation({...end,y:.84},true)
+   setDoor(dest?.id??null);doorRef.current=dest?.id??null
+   route.current=[]
+   view.current={yaw:0,pitch:0}
+  }else route.current=way
+ }
+ const current=useHouse.getState()
+ if(current.inside)applyRoute(current,{...current,sequence:-1})
+ return useHouse.subscribe(applyRoute)
+ },[])
+
+ useFrame((_,dt)=>{
+  const player=body.current, shape=collider.current, control=controller.current
+  if(!player||!shape||!control)return
+  const state=useHouse.getState()
+  const pos=position.current
+  const step=Math.min(dt,.12)
+  const k=input.current
+  const x=Number(k.has('d')||k.has('arrowright'))-Number(k.has('a')||k.has('arrowleft'))+touch.x
+  const z=Number(k.has('s')||k.has('arrowdown'))-Number(k.has('w')||k.has('arrowup'))+touch.z
+  let dx=0,dz=0
+  if(state.inside&&!state.panel){
+   if(Math.abs(x)+Math.abs(z)>.05){
+    const yaw=view.current.yaw
+    dx=x*Math.cos(yaw)+z*Math.sin(yaw);dz=z*Math.cos(yaw)-x*Math.sin(yaw)
+    route.current=[]
+   }else if(route.current.length){
+    const target=route.current[0]
+    dx=target.x-pos.x;dz=target.z-pos.z
+    const near=layout.find(r=>Math.abs(r.z-target.z)<.2&&Math.abs(r.z-pos.z)<1.2&&(Math.abs(target.x)>3||Math.abs(pos.x)>3)&&r.side*(target.x||pos.x)>0)
+    if(near&&doorRef.current!==near.id){doorRef.current=near.id;setDoor(near.id)}
+    if(Math.hypot(dx,dz)<.16){
+     route.current.shift();dx=0;dz=0
+    }else{
+     const wanted=Math.atan2(-dx,-dz)
+     view.current.yaw+=Math.atan2(Math.sin(wanted-view.current.yaw),Math.cos(wanted-view.current.yaw))*Math.min(1,step*5)
+     view.current.pitch*=1-step*3
+    }
+   }
+  }
+  const length=Math.hypot(dx,dz)
+  const speed=route.current.length?3.9:3
+  const smooth=Math.min(1,step*12)
+  velocity.current.lerp(new Vector2(length?dx/length*speed:0,length?dz/length*speed:0),smooth)
+  const travel=route.current.length&&length>0?Math.min(step,length/speed):step
+  control.computeColliderMovement(shape,{x:velocity.current.x*travel,y:0,z:velocity.current.y*travel})
+  const move=control.computedMovement()
+  pos.x+=move.x;pos.z+=move.z
+  player.setNextKinematicTranslation({x:pos.x,y:.84,z:pos.z})
+  camera.position.set(pos.x,1.64,pos.z)
+  angles.current.set(view.current.pitch,view.current.yaw,0)
+  camera.quaternion.setFromEuler(angles.current)
+  const inRoom=layout.find(r=>r.side*pos.x>2.9&&Math.abs(r.z-pos.z)<3.45)
+  const location=pos.z>0?'Arrival courtyard':inRoom?.name??(pos.z>-4?'Living Room':'Main corridor')
+  if(location!==state.location)useHouse.setState({location})
+ })
+ const walk=(x:number,z:number)=>{
+  if(!useHouse.getState().inside||z>1)return
+  const p=position.current
+  const current=layout.find(r=>r.side*p.x>2.9&&Math.abs(r.z-p.z)<3.45)
+  const target=layout.find(r=>r.side*x>2.9&&Math.abs(r.z-z)<3.45)
+  if(target&&target.id!==current?.id){useHouse.getState().navigate(target.id);return}
+  route.current=current&&!target?[{x:p.x,z:current.z},{x:0,z:current.z},{x,z}]:[{x,z}]
+ }
+ return <><RigidBody ref={body} type="kinematicPosition" colliders={false} position={[spawn.x,.84,spawn.z]}><CapsuleCollider ref={collider} args={[.55,.27]}/></RigidBody><House walk={walk} openDoor={door} toggle={toggle}/></>
+}
+
+export default function World(){
+ const quality=useHouse(s=>s.quality)
+ const canvasRef=useRef<HTMLCanvasElement|null>(null)
+ const [lost,setLost]=useState(false)
+ useEffect(()=>{
+  const canvas=canvasRef.current
+  const loss=(e:Event)=>{e.preventDefault();setLost(true)}
+  const recovery=()=>setLost(false)
+  canvas?.addEventListener('webglcontextlost',loss)
+  canvas?.addEventListener('webglcontextrestored',recovery)
+  return ()=>{canvas?.removeEventListener('webglcontextlost',loss);canvas?.removeEventListener('webglcontextrestored',recovery)}
+ },[])
+ if(lost)throw new Error('WebGL context lost')
+ return <><Canvas className="world" dpr={quality==='High'?[1,1.8]:quality==='Medium'?[1,1.35]:1} shadows={quality!=='Low'} camera={{fov:62,near:.06,far:120,position:[0,1.64,12]}} onCreated={({gl})=>{canvasRef.current=gl.domElement}}>
+  <color attach="background" args={['#acaba1']}/><fog attach="fog" args={['#a6a59c',43,100]}/>
+  <Sky sunPosition={[-12,8,10]} turbidity={8} rayleigh={1.9}/>
+  <hemisphereLight args={['#d3e1f2','#887563',2.15]}/>
+  <directionalLight position={[-12,12,9]} color="#ffddb1" intensity={2.5} castShadow shadow-mapSize-width={quality==='High'?2048:1024} shadow-mapSize-height={quality==='High'?2048:1024} shadow-camera-left={-16} shadow-camera-right={16} shadow-camera-top={15} shadow-camera-bottom={-15} shadow-bias={-.0005}/>
+  <pointLight position={[0,2.9,-2]} color="#ffe1ac" intensity={47} distance={13}/>
+  {[0,1,2,3].map(i=><pointLight key={i} position={[0,2.8,-7-i*7]} color="#ffe8c9" intensity={28} distance={11}/>)}
+  <Physics gravity={[0,0,0]}><Mansion/></Physics>
+ </Canvas><Loader/></>
+}
