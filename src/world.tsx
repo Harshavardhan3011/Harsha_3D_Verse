@@ -153,7 +153,7 @@ function Mansion(){
   const k=input.current
   const x=Number(k.has('d')||k.has('arrowright'))-Number(k.has('a')||k.has('arrowleft'))+touch.x
   const z=Number(k.has('s')||k.has('arrowdown'))-Number(k.has('w')||k.has('arrowup'))+touch.z
-  let dx=0,dz=0
+  let dx=0,dz=0,guided=false
   if(state.inside&&!state.panel){
    if(Math.abs(x)+Math.abs(z)>.05){
     const yaw=view.current.yaw
@@ -161,6 +161,7 @@ function Mansion(){
     route.current=[]
     restingYaw.current=null
    }else if(route.current.length){
+    guided=true
     const target=route.current[0]
     dx=target.x-pos.x;dz=target.z-pos.z
     const near=layout.find(r=>Math.abs(r.z-target.z)<.2&&Math.abs(r.z-pos.z)<1.2&&(Math.abs(target.x)>3||Math.abs(pos.x)>3)&&r.side*(target.x||pos.x)>0)
@@ -180,11 +181,18 @@ function Mansion(){
    }
   }
   const length=Math.hypot(dx,dz)
-  const speed=route.current.length?(pos.z>2?4.7:3.5):2.75
-  const smooth=Math.min(1,step*12)
-  velocity.current.lerp(new Vector2(length?dx/length*speed:0,length?dz/length*speed:0),smooth)
-  const travel=route.current.length&&length>0?Math.min(step,length/speed):step
-  control.computeColliderMovement(shape,{x:velocity.current.x*travel,y:0,z:velocity.current.y*travel})
+  if(guided){
+   // Shape casting checks the full step, even when rendering falls behind.
+   const speed=pos.z>2?4.7:3.5
+   const distance=Math.min(length,speed*Math.min(dt,.5))
+   velocity.current.set(0,0)
+   const factor=length?distance/length:0
+   control.computeColliderMovement(shape,{x:dx*factor,y:0,z:dz*factor})
+  }else{
+   const smooth=1-Math.exp(-step*13)
+   velocity.current.lerp(new Vector2(length?dx/length*2.75:0,length?dz/length*2.75:0),smooth)
+   control.computeColliderMovement(shape,{x:velocity.current.x*step,y:0,z:velocity.current.y*step})
+  }
   const move=control.computedMovement()
   pos.x+=move.x;pos.z+=move.z
   player.setNextKinematicTranslation({x:pos.x,y:.84,z:pos.z})
