@@ -1,0 +1,10 @@
+{
+  "renderer": "Chrome / SwiftShader",
+  "readyMs": 2179,
+  "entranceMs": 11764,
+  "selectedDoorways": 7,
+  "reducedMotion": false,
+  "frameSamples": 10,
+  "medianFrameMs": 550,
+  "p95FrameMs": 699
+}

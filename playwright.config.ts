@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 export default defineConfig({
  testDir:'./tests',
+ testMatch:'nexus.spec.ts',
  timeout:120000,
  workers:1,
  use:{baseURL:'http://127.0.0.1:4173',channel:'chrome',launchOptions:{

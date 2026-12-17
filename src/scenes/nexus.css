@@ -1,0 +1,30 @@
+.nexus{height:100dvh;overflow:hidden;position:relative;background:#10152e;color:#f4e9dd}
+.nexus-canvas{position:absolute!important;inset:0;touch-action:none}
+.nexus:has(.nexus-arrival)::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#080b1be0,transparent 54%),linear-gradient(90deg,#080b1b6b,transparent 52%);pointer-events:none}
+.nexus-header,.nexus-arrival,.nexus-arriving,.nexus-location,.nexus-controls,.nexus-stick{position:absolute;z-index:20}
+.nexus-header{inset:1.35rem clamp(1rem,4vw,4rem) auto;display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.nexus-header a{display:flex;align-items:center;gap:.7rem;text-decoration:none;font-weight:650}
+.nexus-header b{padding:.42rem;border:1px solid #dea96f;color:#f6c68f;font-family:Georgia,serif}
+.nexus button{border:1px solid #83d8ef65;background:#111829db;color:#eff9fc;border-radius:.3rem}
+.nexus button:hover,.nexus button[aria-pressed=true]{color:#a7f4ff;border-color:#8bf1ff;background:#124058}
+.nexus-arrival{left:clamp(1rem,6vw,6rem);bottom:clamp(2rem,9vh,6rem)}
+.nexus-arrival h1{font-size:clamp(3.25rem,8vw,7rem);line-height:.86;letter-spacing:-.06em;margin:.7rem 0 1.3rem}
+.nexus .nexus-enter{background:#edc493;color:#181326;font-weight:700;border-color:#edc493}
+.nexus-enter span{margin-left:1.7rem}
+.nexus-enter:disabled{opacity:.52}
+.nexus-loading,.nexus-arriving{position:absolute;left:50%;transform:translateX(-50%);bottom:1.2rem;color:#cff6ff}
+.nexus-location{top:5rem;left:clamp(1rem,4vw,4rem);color:#a5f7ff;letter-spacing:.12em;text-transform:uppercase;font-size:.75rem}
+.nexus-controls{bottom:.8rem;left:50%;transform:translateX(-50%);width:min(94vw,52rem);text-align:center;padding:.65rem;background:#101728ee;border:1px solid #75d8f240;border-radius:.45rem}
+.nexus-controls nav,.floating-nav{display:flex;flex-wrap:wrap;justify-content:center;gap:.32rem}
+.nexus-controls button,.floating-nav button{font-size:.75rem;padding:.42rem .67rem}
+.nexus-controls p{font-size:.78rem;margin-top:.38rem}
+.nexus-walk{font-size:.68rem;color:#aacdd6}
+.floating-nav{width:22rem;padding:.55rem;background:#102a3ba0;border:1px solid #a3eff5aa;border-radius:.4rem;box-shadow:0 0 1.4rem #32c6f14c}
+.floating-nav button{animation:panel-materialize .28s ease-out both}
+@keyframes panel-materialize{from{opacity:0;transform:translateY(.26rem)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.floating-nav button{animation:none}}
+.portal-tag{white-space:nowrap;background:#101827;color:#d8ebf0;border:1px solid #caab71;padding:.35rem .57rem;border-radius:2px}
+.portal-tag.selected{color:#aaf6ff;border-color:#89f0ff;box-shadow:0 0 16px #4eddff85}
+.nexus-stick{display:none}
+@media(pointer:coarse){.nexus-stick{display:block;bottom:8.8rem;left:.85rem;border-radius:50%!important;width:4.45rem;height:4.45rem;touch-action:none}.nexus-walk{display:none}.floating-nav{width:17rem}}
+@media(max-width:470px){.nexus-header a span{display:none}.nexus-header button{font-size:.73rem}}
