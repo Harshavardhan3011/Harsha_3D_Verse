@@ -68,7 +68,17 @@ function Door({p,side,label,entry=false,open,activate}:{p:V,side:number,label:st
   if(previous.current!==open)playDoorSound(open)
   previous.current=open
  },[open])
- useFrame((_,dt)=>{if(hinge.current){const target=open?-1.48:0;hinge.current.rotation.y=matchMedia('(prefers-reduced-motion: reduce)').matches?target:gsap.utils.interpolate(hinge.current.rotation.y,target,1-Math.exp(-dt*6))}})
+ useFrame(({invalidate},dt)=>{
+  if(!hinge.current)return
+  const target=open?-1.48:0
+  const rotation=hinge.current.rotation.y
+  if(Math.abs(target-rotation)<.003||matchMedia('(prefers-reduced-motion: reduce)').matches){
+   hinge.current.rotation.y=target
+  }else{
+   hinge.current.rotation.y=gsap.utils.interpolate(rotation,target,1-Math.exp(-Math.min(dt,.085)*6))
+   invalidate()
+  }
+ })
  return <group position={p} rotation-y={side*Math.PI/2}>
   <Box p={[-1.04,1.35,0]} s={[.13,2.7,.32]} c={brass}/><Box p={[1.04,1.35,0]} s={[.13,2.7,.32]} c={brass}/><Box p={[0,2.73,0]} s={[2.22,.14,.32]} c={brass}/>
   {!open&&<CuboidCollider position={[0,1.3,0]} args={[1,1.3,.12]}/>}

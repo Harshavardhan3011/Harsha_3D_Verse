@@ -1,4 +1,5 @@
 import { CanvasTexture, Color, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector2 } from 'three'
+import {invalidate} from '@react-three/fiber'
 
 export type Surface='walnut'|'stone'|'marble'|'linen'|'leather'|'lawn'|'brass'|'glass'
 const cache=new Map<string,MeshStandardMaterial>()
@@ -41,7 +42,7 @@ const maps=new Map<Surface,{map:CanvasTexture,bumpMap:CanvasTexture}>()
 function scannedFinish(surface:'walnut'|'marble',tint:string){
  const loader=new TextureLoader()
  const load=(kind:string)=>{
-  const map=loader.load('/materials/'+surface+'-'+kind+'.jpg')
+  const map=loader.load('/materials/'+surface+'-'+kind+'.jpg',()=>invalidate())
   map.wrapS=map.wrapT=RepeatWrapping
   map.anisotropy=4
   return map

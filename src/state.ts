@@ -8,4 +8,4 @@ export const useHouse = create<{
 quality:matchMedia('(pointer:coarse)').matches?'Low':'Medium',sensitivity:1,locked:false,ready:false,
 enter:()=>set(s=>({inside:true,target:'hub',sequence:s.sequence+1})),
 navigate:(target)=>set(s=>({inside:target!=='outside',target,sequence:s.sequence+1,panel:null}))}))
-export const touch = {x:0,z:0}
+export const touch:{x:number,z:number,onChange?:()=>void} = {x:0,z:0}

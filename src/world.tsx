@@ -16,7 +16,7 @@ function Mansion(){
  const body=useRef<RapierRigidBody>(null)
  const collider=useRef<RapierCollider>(null)
  const {world}=useRapier()
- const {camera,gl,scene}=useThree()
+ const {camera,gl,scene,invalidate}=useThree()
  const controller=useRef<ReturnType<typeof world.createCharacterController>|null>(null)
  const [door,setDoor]=useState<string|null>(null)
  const doorRef=useRef<string|null>(null)
@@ -33,9 +33,10 @@ function Mansion(){
  useEffect(()=>{
   const control=world.createCharacterController(.026)
   controller.current=control
+  touch.onChange=invalidate
   useHouse.setState({ready:true})
-  return ()=>{world.removeCharacterController(control);controller.current=null;useHouse.setState({ready:false})}
- },[world])
+  return ()=>{world.removeCharacterController(control);controller.current=null;touch.onChange=undefined;useHouse.setState({ready:false})}
+ },[world,invalidate])
 
  function toggle(id:string){
   const r=layout.find(room=>room.id===id)
@@ -51,7 +52,7 @@ function Mansion(){
   function keydown(e:KeyboardEvent){
    if(useHouse.getState().panel||e.altKey||e.ctrlKey||e.metaKey||!(e.target===document.body||e.target===canvas))return
    const key=e.key.toLowerCase()
-   if(keysForWalk.includes(key)){e.preventDefault();input.current.add(key);route.current=[];restingYaw.current=null}
+   if(keysForWalk.includes(key)){e.preventDefault();input.current.add(key);route.current=[];restingYaw.current=null;invalidate()}
    if(e.repeat)return
    if(key==='e'){
     ray.current.setFromCamera(new Vector2(),camera)
@@ -83,6 +84,7 @@ function Mansion(){
    const sensitivity=useHouse.getState().sensitivity*.003
    view.current.yaw-=x*sensitivity
    view.current.pitch=Math.max(-1.2,Math.min(1.2,view.current.pitch-y*sensitivity))
+   invalidate()
   }
   const up=()=>{pointer=null}
   const lock=()=>useHouse.setState({locked:document.pointerLockElement===canvas})
@@ -101,11 +103,12 @@ function Mansion(){
    canvas.removeEventListener('pointerdown',down);window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up)
    canvas.removeEventListener('click',click,true);document.removeEventListener('pointerlockchange',lock)
   }
- },[camera,gl,scene])
+ },[camera,gl,scene,invalidate])
 
  useEffect(()=>{
  const applyRoute=(next:ReturnType<typeof useHouse.getState>,prev:ReturnType<typeof useHouse.getState>)=>{
   if(next.sequence===prev.sequence)return
+  invalidate()
   const p=position.current
   const old=layout.find(r=>Math.abs(p.x)>2.65&&r.side*p.x>0&&Math.abs(r.z-p.z)<3.5)
   const dest=layout.find(r=>r.id===next.target)
@@ -142,7 +145,7 @@ function Mansion(){
  const current=useHouse.getState()
  if(current.inside)applyRoute(current,{...current,sequence:-1})
  return useHouse.subscribe(applyRoute)
- },[])
+ },[invalidate])
 
  useFrame((_,dt)=>{
   const player=body.current, shape=collider.current, control=controller.current
@@ -195,13 +198,17 @@ function Mansion(){
   }
   const move=control.computedMovement()
   pos.x+=move.x;pos.z+=move.z
-  player.setNextKinematicTranslation({x:pos.x,y:.84,z:pos.z})
+  if(Math.abs(move.x)+Math.abs(move.z)>1e-6){
+   if(player.isSleeping())player.wakeUp()
+   player.setNextKinematicTranslation({x:pos.x,y:.84,z:pos.z})
+  }else if(!player.isSleeping())player.sleep()
   camera.position.set(pos.x,1.64,pos.z)
   angles.current.set(view.current.pitch,view.current.yaw,0)
   camera.quaternion.setFromEuler(angles.current)
   const inRoom=layout.find(r=>r.side*pos.x>2.9&&Math.abs(r.z-pos.z)<3.45)
   const location=pos.z>0?'Arrival courtyard':inRoom?.name??(pos.z>-4?'Living Room':'Main corridor')
   if(location!==state.location)useHouse.setState({location})
+  if(route.current.length||restingYaw.current!==null||Math.abs(dx)+Math.abs(dz)>.01||velocity.current.lengthSq()>.0001)invalidate()
  })
  const walk=(x:number,z:number)=>{
   if(!useHouse.getState().inside||z>1)return
@@ -210,6 +217,7 @@ function Mansion(){
   const target=layout.find(r=>r.side*x>2.9&&Math.abs(r.z-z)<3.45)
   if(target&&target.id!==current?.id){useHouse.getState().navigate(target.id);return}
   route.current=current&&!target?[{x:p.x,z:current.z},{x:0,z:current.z},{x,z}]:[{x,z}]
+  invalidate()
  }
  return <><RigidBody ref={body} type="kinematicPosition" colliders={false} position={[spawn.x,.84,spawn.z]}><CapsuleCollider ref={collider} args={[.55,.27]}/></RigidBody><House walk={walk} openDoor={door} toggle={toggle}/></>
 }
@@ -229,7 +237,7 @@ export default function World(){
  if(lost)throw new Error('WebGL context lost')
  const high=quality==='High'||quality==='Ultra'
  const pixels=quality==='Ultra'?2:high?1.55:quality==='Medium'?1.22:1
- return <><Canvas className="world" dpr={[1,pixels]} shadows={high} camera={{fov:matchMedia('(pointer:coarse)').matches?71:61,near:.06,far:120,position:[spawn.x,1.64,spawn.z]}} onCreated={({gl})=>{
+ return <><Canvas className="world" frameloop="demand" dpr={[1,pixels]} shadows={high} camera={{fov:matchMedia('(pointer:coarse)').matches?71:61,near:.06,far:120,position:[spawn.x,1.64,spawn.z]}} onCreated={({gl})=>{
   canvasRef.current=gl.domElement
   gl.toneMappingExposure=1.06
   const context=gl.getContext()
