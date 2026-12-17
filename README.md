@@ -41,3 +41,18 @@ The read-only reference was [3D_portfolio at 8c59b41](https://github.com/Harshav
 The current résumé data says the B.Tech was completed at Avanthi's ST Theressa Institute of Engineering & Technology. Older project notes describe a pending graduation and use a shorter college name. The portfolio follows the current résumé data. Independent development and certificate dates are documented. The audited material did not establish employer roles, leadership appointments or hackathon results.
 
 Source assets retain their respective ownership. The reference has no repository-wide asset license. The gaming room uses the documented interests and excludes third-party gameplay clips, anime art and GIFs whose reuse permission could not be established.
+
+## Visual overhaul preview
+
+The architecture uses original modeled glazing, balcony and canopy assemblies, path lights, planting, recessed trim and custom room furniture. Walnut, stone, marble, linen, leather and lawn patterns are generated locally for the 3D scene with shared color and bump maps and varied material roughness. Environment panels provide local reflections without downloading an HDR panorama. The three supplied boards guided the design and are excluded from the runtime assets.
+
+The [Poly Haven CC0 license](https://polyhaven.com/license) covers the four imported models:
+
+- [Modern Arm Chair 01](https://polyhaven.com/a/modern_arm_chair_01)
+- [Modern Coffee Table 02](https://polyhaven.com/a/modern_coffee_table_02)
+- [Potted Plant 01](https://polyhaven.com/a/potted_plant_01)
+- [Sofa 03](https://polyhaven.com/a/sofa_03)
+
+The model files ship as self-contained GLBs with Meshopt compression and resized WebP material maps. Room exhibits use the existing portfolio data and original project, profile and certificate images. Reduced-motion navigation, Quick View and the WebGL fallback are available across graphics presets.
+
+Use the independent overhaul branch for Vercel visual review. Production remains on the repository’s main branch. The visual Playwright test captures desktop courtyard, living room, corridor and room views plus mobile arrival and living room views. Set `HOUSE_CAPTURE` to override the screenshot directory.

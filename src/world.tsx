@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
 import {Canvas,useFrame,useThree} from '@react-three/fiber'
-import {Loader,Sky} from '@react-three/drei'
+import {Environment,Lightformer,Loader,Sky} from '@react-three/drei'
 import {Physics,RigidBody,CapsuleCollider,useRapier,type RapierRigidBody,type RapierCollider} from '@react-three/rapier'
 import {Euler,Raycaster,Vector2,Vector3} from 'three'
 import {layout} from './data/directory'
@@ -8,7 +8,7 @@ import {useHouse,touch} from './state'
 import {House} from './house'
 
 type Point={x:number,z:number}
-const spawn={x:0,z:12}
+const spawn={x:.4,z:15.5}
 const motion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
 const keysForWalk=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright']
 
@@ -22,7 +22,8 @@ function Mansion(){
  const doorRef=useRef<string|null>(null)
  const position=useRef<Point>({...spawn})
  const route=useRef<Point[]>([])
- const view=useRef({yaw:0,pitch:.08})
+ const view=useRef({yaw:.023,pitch:.005})
+ const restingYaw=useRef<number|null>(null)
  const input=useRef(new Set<string>())
  const velocity=useRef(new Vector2())
  const entered=useRef(false)
@@ -50,7 +51,7 @@ function Mansion(){
   function keydown(e:KeyboardEvent){
    if(useHouse.getState().panel||e.altKey||e.ctrlKey||e.metaKey||!(e.target===document.body||e.target===canvas))return
    const key=e.key.toLowerCase()
-   if(keysForWalk.includes(key)){e.preventDefault();input.current.add(key);route.current=[]}
+   if(keysForWalk.includes(key)){e.preventDefault();input.current.add(key);route.current=[];restingYaw.current=null}
    if(e.repeat)return
    if(key==='e'){
     ray.current.setFromCamera(new Vector2(),camera)
@@ -78,8 +79,10 @@ function Mansion(){
    drag+=Math.abs(x)+Math.abs(y)
    if(!useHouse.getState().inside)return
    route.current=[]
-   view.current.yaw-=x*.003
-   view.current.pitch=Math.max(-1.2,Math.min(1.2,view.current.pitch-y*.003))
+   restingYaw.current=null
+   const sensitivity=useHouse.getState().sensitivity*.003
+   view.current.yaw-=x*sensitivity
+   view.current.pitch=Math.max(-1.2,Math.min(1.2,view.current.pitch-y*sensitivity))
   }
   const up=()=>{pointer=null}
   const lock=()=>useHouse.setState({locked:document.pointerLockElement===canvas})
@@ -108,26 +111,33 @@ function Mansion(){
   const dest=layout.find(r=>r.id===next.target)
   if(next.target==='outside'){
    route.current=[]
+   restingYaw.current=null
    position.current={...spawn}
    body.current?.setTranslation({x:spawn.x,y:.84,z:spawn.z},true)
-   view.current={yaw:0,pitch:.08}
+   view.current={yaw:.023,pitch:.005}
    entered.current=false
    return
   }
   if(!entered.current){entered.current=true;position.current={...spawn}}
   const way:Point[]=[]
   if(old)way.push({x:p.x,z:old.z},{x:0,z:old.z})
-  if(p.z>0)way.push({x:0,z:2},{x:0,z:-2})
+  if(p.z>0)way.push({x:0,z:2},{x:0,z:-1.05})
   if(dest)way.push({x:0,z:dest.z},{x:dest.side*4.4,z:dest.z})
-  else way.push({x:0,z:-2})
+  else way.push({x:0,z:-1.05})
+  const finalYaw=dest?-dest.side*.64:-.85
   if(motion()){
    const end=way.at(-1)!
    position.current=end
    body.current?.setTranslation({...end,y:.84},true)
    setDoor(dest?.id??null);doorRef.current=dest?.id??null
+   useHouse.setState({location:dest?.name??'Living Room'})
    route.current=[]
-   view.current={yaw:0,pitch:0}
-  }else route.current=way
+   view.current={yaw:finalYaw,pitch:0}
+   restingYaw.current=null
+  }else{
+   route.current=way
+   restingYaw.current=finalYaw
+  }
  }
  const current=useHouse.getState()
  if(current.inside)applyRoute(current,{...current,sequence:-1})
@@ -149,6 +159,7 @@ function Mansion(){
     const yaw=view.current.yaw
     dx=x*Math.cos(yaw)+z*Math.sin(yaw);dz=z*Math.cos(yaw)-x*Math.sin(yaw)
     route.current=[]
+    restingYaw.current=null
    }else if(route.current.length){
     const target=route.current[0]
     dx=target.x-pos.x;dz=target.z-pos.z
@@ -161,10 +172,15 @@ function Mansion(){
      view.current.yaw+=Math.atan2(Math.sin(wanted-view.current.yaw),Math.cos(wanted-view.current.yaw))*Math.min(1,step*5)
      view.current.pitch*=1-step*3
     }
+   }else if(restingYaw.current!==null){
+    const delta=restingYaw.current-view.current.yaw
+    const turn=Math.atan2(Math.sin(delta),Math.cos(delta))
+    view.current.yaw+=turn*Math.min(1,step*4)
+    if(Math.abs(turn)<.015)restingYaw.current=null
    }
   }
   const length=Math.hypot(dx,dz)
-  const speed=route.current.length?3.9:3
+  const speed=route.current.length?(pos.z>2?4.7:3.5):2.75
   const smooth=Math.min(1,step*12)
   velocity.current.lerp(new Vector2(length?dx/length*speed:0,length?dz/length*speed:0),smooth)
   const travel=route.current.length&&length>0?Math.min(step,length/speed):step
@@ -203,13 +219,28 @@ export default function World(){
   return ()=>{canvas?.removeEventListener('webglcontextlost',loss);canvas?.removeEventListener('webglcontextrestored',recovery)}
  },[])
  if(lost)throw new Error('WebGL context lost')
- return <><Canvas className="world" dpr={quality==='High'?[1,1.8]:quality==='Medium'?[1,1.35]:1} shadows={quality!=='Low'} camera={{fov:62,near:.06,far:120,position:[0,1.64,12]}} onCreated={({gl})=>{canvasRef.current=gl.domElement}}>
-  <color attach="background" args={['#acaba1']}/><fog attach="fog" args={['#a6a59c',43,100]}/>
-  <Sky sunPosition={[-12,8,10]} turbidity={8} rayleigh={1.9}/>
-  <hemisphereLight args={['#d3e1f2','#887563',2.15]}/>
-  <directionalLight position={[-12,12,9]} color="#ffddb1" intensity={2.5} castShadow shadow-mapSize-width={quality==='High'?2048:1024} shadow-mapSize-height={quality==='High'?2048:1024} shadow-camera-left={-16} shadow-camera-right={16} shadow-camera-top={15} shadow-camera-bottom={-15} shadow-bias={-.0005}/>
-  <pointLight position={[0,2.9,-2]} color="#ffe1ac" intensity={47} distance={13}/>
-  {[0,1,2,3].map(i=><pointLight key={i} position={[0,2.8,-7-i*7]} color="#ffe8c9" intensity={28} distance={11}/>)}
+ const high=quality==='High'||quality==='Ultra'
+ const pixels=quality==='Ultra'?2:high?1.55:quality==='Medium'?1.22:1
+ return <><Canvas className="world" dpr={[1,pixels]} shadows={high} camera={{fov:matchMedia('(pointer:coarse)').matches?71:61,near:.06,far:120,position:[spawn.x,1.64,spawn.z]}} onCreated={({gl})=>{
+  canvasRef.current=gl.domElement
+  gl.toneMappingExposure=1.06
+  const context=gl.getContext()
+  const debug=context.getExtension('WEBGL_debug_renderer_info')
+  if(debug&&quality==='Medium'&&/swiftshader|llvmpipe|software/i.test(context.getParameter(debug.UNMASKED_RENDERER_WEBGL))){
+   useHouse.setState({quality:'Low'})
+  }
+ }}>
+  <color attach="background" args={['#77869c']}/><fog attach="fog" args={['#788498',35,90]}/>
+  <Sky sunPosition={[-14,2,-10]} turbidity={3.8} rayleigh={2.2}/>
+  <Environment resolution={high?128:64} frames={1} environmentIntensity={.67}>
+   <Lightformer form="rect" intensity={1.65} color="#b6d3ff" position={[-5,5,8]} scale={[9,5,1]} target={[0,0,0]}/>
+   <Lightformer form="rect" intensity={2.3} color="#ffd2a1" position={[7,4,-3]} scale={[5,3,1]} target={[0,0,0]}/>
+  </Environment>
+  <hemisphereLight args={['#b9cdf4','#706456',1.13]}/>
+  <directionalLight position={[-12,10,10]} color="#d0d9f3" intensity={1.26} castShadow shadow-mapSize-width={high?2048:1024} shadow-mapSize-height={high?2048:1024} shadow-camera-left={-17} shadow-camera-right={17} shadow-camera-top={17} shadow-camera-bottom={-17} shadow-normalBias={.033}/>
+  <pointLight position={[-4.4,2.75,-1.55]} args={['#ffd7ae',25,11,2]}/>
+  <pointLight position={[4.55,2.77,-1.83]} args={['#ffd4a2',26,10,2]}/>
+  {[0,1,2,3].map(i=><pointLight key={i} position={[0,2.79,-6-i*7]} args={['#ffd5a0',13,7.3,2]}/>)}
   <Physics gravity={[0,0,0]}><Mansion/></Physics>
  </Canvas><Loader/></>
 }

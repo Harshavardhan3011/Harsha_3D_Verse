@@ -72,3 +72,19 @@ input,textarea{background:#10191b;color:var(--ink);font:inherit;padding:.6rem;bo
 @media(pointer:coarse){.joystick{display:block}.controls{display:none}}
 @media(max-width:680px){.arrival{top:auto;bottom:12%;transform:none}.arrival h1{font-size:clamp(3.8rem,15vw,6rem)}.topbar button{padding:.55rem}.controls{display:none}.brand{font-size:.69rem}.brand>span:first-child{width:1.8rem;height:1.8rem;margin-right:.25rem}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+
+/* Keep the facade and arrival axis in view. */
+.experience:not(:has(.location)):after{background:linear-gradient(0deg,#100e0bc9 0%,#120e0a50 24%,transparent 54%)}
+.arrival{top:auto;left:clamp(1.2rem,4.6vw,5rem);bottom:clamp(1.5rem,6vh,4.4rem);transform:none}
+.arrival h1{font-size:clamp(2.5rem,4.25vw,4.8rem);line-height:1;letter-spacing:-.055em;margin:.5rem 0 .26rem}
+.arrival h1 br{display:none}.arrival h1 br::after{content:" "}
+.arrival>p:not(.eyebrow){font-size:.92rem}
+.arrival button{margin-top:.74rem}
+.topbar button,.utility button,.utility select,.location{background:#171410d9;border-color:#e6bc8257}
+@media(max-width:680px){.arrival{bottom:6.4vh}.arrival h1{font-size:clamp(2.2rem,8.3vw,3.5rem)}}
+
+.directory [aria-current="location"]{border-color:#d3a471;background:#493625}
+.mansion-settings label{padding:.3rem .45rem;color:#f6e4cb}
+.mansion-settings input{accent-color:#e4b984;padding:0}
+.settings-trigger{padding-inline:.6rem}
+@media(max-width:430px){.utility{right:.55rem;gap:.25rem}.utility button,.utility select{padding-inline:.48rem}}

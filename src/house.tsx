@@ -1,106 +1,87 @@
-import {Suspense,useRef,useState} from 'react'
+import {Suspense,useEffect,useRef,useState} from 'react'
 import {useTexture} from '@react-three/drei'
 import {BoxGeometry,CanvasTexture,Group,MeshStandardMaterial,SRGBColorSpace} from 'three'
 import {useFrame,type ThreeEvent} from '@react-three/fiber'
 import {CuboidCollider} from '@react-three/rapier'
-import {layout,type RoomId} from './data/directory'
+import {layout} from './data/directory'
 import {useHouse} from './state'
-import {projects,certificates,interests} from './portfolio'
+import {finish as surfaceFinish,type Surface} from './finishes'
+import {Cushion,Furnishing,Pendant} from './furnishings'
+import {Armchair,SignatureRoom} from './interiors'
+import {Facade,Gardens} from './architecture'
 import gsap from 'gsap'
+import {playDoorSound} from './house-audio'
 
 type V=[number,number,number]
-const wood='#634331', stone='#aaa28e', dark='#20282a', brass='#c59c66'
+const wood='#634331', stone='#b9a78f', dark='#20282a', brass='#c59c66'
 const boxGeometry=new BoxGeometry()
+const texturedBoxes=new Map<string,BoxGeometry>()
+function texturedBox(size:V){
+ const key=size.join(',')
+ const cached=texturedBoxes.get(key)
+ if(cached)return cached
+ const geometry=new BoxGeometry()
+ const uv=geometry.attributes.uv
+ for(let i=0;i<uv.count;i++){
+  const face=Math.floor(i/4)
+  const width=face<2?size[2]:size[0]
+  const height=face===2||face===3?size[2]:size[1]
+  uv.setXY(i,uv.getX(i)*Math.max(.22,width*.72),uv.getY(i)*Math.max(.22,height*.72))
+ }
+ texturedBoxes.set(key,geometry)
+ return geometry
+}
 const finishes=new Map<string,MeshStandardMaterial>()
-export function Box({p,s,c,solid=false,metal=0,glow=false,onClick}:{p:V,s:V,c:string,solid?:boolean,metal?:number,glow?:boolean,onClick?:(e:ThreeEvent<MouseEvent>)=>void}){
+export function Box({p,s,c,solid=false,metal=0,glow=false,onClick,surface,visible=true}:{p:V,s:V,c:string,solid?:boolean,metal?:number,glow?:boolean,surface?:Surface,visible?:boolean,onClick?:(e:ThreeEvent<MouseEvent>)=>void}){
  const key=[c,metal,glow].join(':')
  let finish=finishes.get(key)
  if(!finish){
   finish=new MeshStandardMaterial({color:c,metalness:metal,roughness:metal?.38:.75,emissive:glow?c:'#000',emissiveIntensity:glow?.65:0})
   finishes.set(key,finish)
  }
- return <><mesh position={p} scale={s} castShadow receiveShadow onClick={onClick} geometry={boxGeometry} material={finish} dispose={null}/>
+ return <>{visible&&<mesh position={p} scale={s} castShadow receiveShadow onClick={onClick} geometry={surface?texturedBox(s):boxGeometry} material={surface?surfaceFinish(surface,c):finish} dispose={null}/>}
  {solid&&<CuboidCollider position={p} args={[s[0]/2,s[1]/2,s[2]/2]}/>}</>
 }
 const signs=new Map<string,CanvasTexture>()
-function texture(label:string){
- let t=signs.get(label)
+function texture(label:string,ratio:number){
+ const key=label+':'+ratio
+ let t=signs.get(key)
  if(t)return t
- const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=256
+ const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=Math.max(32,Math.round(1024/ratio))
  const ctx=canvas.getContext('2d')!
- ctx.fillStyle='#182324';ctx.fillRect(0,0,1024,256)
- ctx.strokeStyle='#b89157';ctx.lineWidth=3;ctx.strokeRect(14,14,996,228)
- ctx.fillStyle='#f7e6c5';ctx.font='500 62px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,512,128,950)
- t=new CanvasTexture(canvas);t.colorSpace=SRGBColorSpace;signs.set(label,t);return t
+ const h=canvas.height
+ ctx.fillStyle='#182121';ctx.fillRect(0,0,1024,h)
+ ctx.strokeStyle='#ac8659';ctx.lineWidth=2;ctx.strokeRect(7,5,1010,h-10)
+ ctx.fillStyle='#f7e6c5';ctx.font='500 '+Math.round(h*.51)+'px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,512,h*.52,980)
+ t=new CanvasTexture(canvas);t.colorSpace=SRGBColorSpace;signs.set(key,t);return t
 }
-export function Sign({p,label,width=2.4,onClick}:{p:V,label:string,width?:number,onClick?:()=>void}){
- return <mesh position={p} onClick={e=>{if(onClick){e.stopPropagation();onClick()}}} userData={{interact:onClick}}>
-  <planeGeometry args={[width,width/4]}/><meshBasicMaterial map={texture(label)}/>
+export function Sign({p,label,width=2.4,height=width/4,onClick,onInteract}:{p:V,label:string,width?:number,height?:number,onClick?:()=>void,onInteract?:()=>void}){
+ return <mesh position={p} onClick={e=>{if(onClick){e.stopPropagation();onClick()}}} userData={{interact:onInteract??onClick}}>
+  <planeGeometry args={[width,height]}/><meshBasicMaterial map={texture(label,width/height)}/>
  </mesh>
 }
 function Door({p,side,label,entry=false,open,activate}:{p:V,side:number,label:string,entry?:boolean,open:boolean,activate:()=>void}){
  const hinge=useRef<Group>(null)
+ const previous=useRef(open)
  const [hover,setHover]=useState(false)
+ useEffect(()=>{
+  if(previous.current!==open)playDoorSound(open)
+  previous.current=open
+ },[open])
  useFrame((_,dt)=>{if(hinge.current){const target=open?-1.48:0;hinge.current.rotation.y=matchMedia('(prefers-reduced-motion: reduce)').matches?target:gsap.utils.interpolate(hinge.current.rotation.y,target,1-Math.exp(-dt*6))}})
  return <group position={p} rotation-y={side*Math.PI/2}>
   <Box p={[-1.04,1.35,0]} s={[.13,2.7,.32]} c={brass}/><Box p={[1.04,1.35,0]} s={[.13,2.7,.32]} c={brass}/><Box p={[0,2.73,0]} s={[2.22,.14,.32]} c={brass}/>
   {!open&&<CuboidCollider position={[0,1.3,0]} args={[1,1.3,.12]}/>}
    <group position={[-.98,0,0]} ref={hinge} userData={{interact:activate}} onClick={e=>{e.stopPropagation();activate()}} onPointerOver={()=>setHover(true)} onPointerOut={()=>setHover(false)}>
-   <Box p={[.98,1.3,0]} s={[1.96,2.6,.18]} c={hover?'#ac794c':wood}/>
-   {Array.from({length:13},(_,i)=><Box key={i} p={[.12+i*.14,1.32,.102]} s={[.035,2.46,.022]} c={i%2?'#4b3227':'#825940'}/>)}
-   <Box p={[1.75,1.15,.14]} s={[.09,.37,.09]} c={brass} metal={.7}/>
-   {entry&&<Sign p={[.98,1.92,.13]} label="HARSHA VARDHAN" width={1.76}/>}
+   <Box p={[.98,1.3,0]} s={[1.96,2.6,.18]} c={hover?'#ad744b':'#896040'} surface="walnut"/>
+   {[-1,1].map(side=><Box key={side} p={[.98+side*.475,1.31,.103]} s={[.91,2.43,.035]} c={hover?"#976844":"#7b5134"} surface="walnut"/>)}
+   <Box p={[1.75,1.15,.14]} s={[.053,entry?.72:.23,.092]} c={brass} surface="brass"/>
+   {entry&&<Sign p={[.98,1.92,.13]} label="HARSHA VARDHAN" width={1.76} height={.23}/>}
   </group>
-  {!entry&&<Sign p={[0,3.06,.24]} label={label} width={2.8} onClick={activate}/>}
+  {!entry&&<Sign p={[0,3.06,.24]} label={label} width={2.22} height={.24} onClick={activate}/>}
  </group>
 }
-function Window({x,z,width=3.3}:{x:number,z:number,width?:number}){
- return <group position={[x,1.72,z]}>
-  <Box p={[0,0,0]} s={[width,2.34,.12]} c="#40555d" metal={.65}/>
-  <Box p={[0,0,.07]} s={[width,.055,.12]} c={dark}/>
-  {[-.5,-.167,.167,.5].map(n=><Box key={n} p={[n*width,0,.08]} s={[.055,2.37,.14]} c={dark}/>)}
-  <Box p={[0,-1.19,.08]} s={[width+.15,.08,.5]} c={stone}/>
- </group>
-}
-function Planter({x,z}:{x:number,z:number}){
- return <group position={[x,0,z]}>
-  <Box p={[0,.26,0]} s={[.78,.52,.78]} c={dark} solid/>
-  {[0,1,2,3,4].map(i=><mesh key={i} position={[Math.sin(i*2.4)*.24,.72+i*.105,Math.cos(i*2.4)*.19]} castShadow><icosahedronGeometry args={[.34-i*.028,1]}/><meshStandardMaterial color={i%2?'#46593b':'#60704a'}/></mesh>)}
- </group>
-}
-function Furniture({x,z,desk=false}:{x:number,z:number,desk?:boolean}){
- return <group position={[x,0,z]}>{desk?<><Box p={[0,.72,0]} s={[2.5,.16,.82]} c={wood} solid/>{[-1,1].map(side=><Box key={side} p={[side*1.02,.33,0]} s={[.12,.66,.72]} c={dark} solid/>)}</>:
- <><Box p={[0,.3,0]} s={[2.8,.46,.95]} c="#897b64" solid/><Box p={[0,.66,-.41]} s={[2.8,.62,.23]} c="#9e8e72" solid/>
- {[-1,1].map(side=><Box key={side} p={[side*1.29,.54,0]} s={[.27,.44,.96]} c="#9e8e72" solid/>)}
- {[0,1,2].map(i=><Box key={i} p={[(i-1)*.78,.56,.03]} s={[.74,.14,.75]} c="#b2a487"/>)}</>}</group>
-}
-
-const read=(room:RoomId|'hub',item?:number)=>useHouse.setState({panel:{room,item}})
-const displayNames=(room:RoomId)=>room==='projects'?projects.map(p=>p.title):room==='certificates'?certificates.map(c=>c.title):room==='gaming'?interests.map(g=>g.title):[]
-function Room({room}:{room:typeof layout[number]}){
- const x=room.side*6.9,z=room.z
- const names=displayNames(room.id)
- return <group>
-  <Box p={[x,.015,z]} s={[8.2,.025,6.7]} c={room.color}/>
-  <Box p={[x,.04,z+.35]} s={[4.8,.04,3.3]} c="#4a4640"/>
-  <Box p={[x,3.1,z]} s={[5,.04,.1]} c="#fff1ce" glow/>
-  <Planter x={x+3.25} z={z+2.5}/>
-  <Furniture x={x+(names.length?0:-1.7)} z={z+(names.length?-2.72:1.72)} desk={!!names.length||room.id!=='about'}/>
-  {names.length?names.map((name,i)=>{
-   const shelf=i%7,row=Math.floor(i/7), px=x+(shelf-3)*1.05
-   const image=room.id==='projects'?projects[i].images[0]:room.id==='certificates'?certificates[i].image:undefined
-   return <group key={name}>
-    <Box p={[px,1.23+row*.64,z-3.12]} s={[.99,.57,.11]} c={dark}/>
-    {image&&<Suspense fallback={null}><ExhibitImage p={[px,1.31+row*.64,z-3.053]} src={image} width={.9} height={.36} activate={()=>read(room.id,i)}/></Suspense>}
-    <Sign p={[px,1.04+row*.64,z-3.048]} label={name} width={.94} onClick={()=>read(room.id,i)}/>
-   </group>
-  }):<><Box p={[x,1.81,z-3.1]} s={[5.1,1.57,.12]} c={dark}/><Sign p={[x,1.81,z-3.02]} label={room.label} width={4.9} onClick={()=>read(room.id)}/></>}
-  <Sign p={[x,2.74,z-3.04]} label={room.name} width={2.9} onClick={()=>read(room.id)}/>
-  {room.id==='about'&&<Suspense fallback={null}><ExhibitImage p={[x-3.1,1.65,z-3.04]} width={1.15} height={1.65} src="/assets/profile/harsha.jpg" activate={()=>read(room.id)}/></Suspense>}
- </group>
-}
-
-function ExhibitImage({p,src,width,height,activate}:{p:V,src:string,width:number,height:number,activate:()=>void}){
+export function ExhibitImage({p,src,width,height,activate}:{p:V,src:string,width:number,height:number,activate:()=>void}){
  const image=useTexture(src)
  image.colorSpace=SRGBColorSpace
  const {width:pixelWidth,height:pixelHeight}=image.image as HTMLImageElement
@@ -111,52 +92,72 @@ function ExhibitImage({p,src,width,height,activate}:{p:V,src:string,width:number
  </mesh>
 }
 
+
+function Plant({p,height=1.25}:{p:V,height?:number}){
+ return <Suspense fallback={null}><Furnishing asset="potted_plant_01" p={p} size={[height*.63,height,height*.61]}/></Suspense>
+}
+
+function Television(){
+ const activate=()=>useHouse.setState({panel:{room:'hub'}})
+ return <group position={[3.63,1.67,-3.232]} userData={{interact:activate}}>
+  <Box p={[0,0,-.046]} s={[3.48,1.93,.17]} c="#17191a"/>
+  <Box p={[0,0,.05]} s={[3.38,1.83,.019]} c="#172222"/>
+  <Sign p={[0,.57,.066]} label="Room directory" width={3.25} height={.36} onClick={activate}/>
+  {layout.map((room,i)=><Sign key={room.id} p={[(i%2-.5)*1.59,.23-Math.floor(i/2)*.215,.067]} label={room.name} width={1.54} height={.206} onInteract={activate} onClick={()=>useHouse.getState().navigate(room.id)}/>)}
+  <Sign p={[0,-.72,.067]} label="Walk · WASD   |   Look · Drag   |   Interact · E" width={3.19} height={.15} onClick={activate}/>
+ </group>
+}
+
 export function House({walk,openDoor,toggle}:{walk:(x:number,z:number)=>void,openDoor:string|null,toggle:(id:string)=>void}){
  const inside=useHouse(s=>s.inside)
  const location=useHouse(s=>s.location)
- const active=layout.find(room=>room.name===location||room.id===openDoor)
+ const follow=(e:ThreeEvent<MouseEvent>)=>{e.stopPropagation();walk(e.point.x,e.point.z)}
  return <>
-  <Box p={[0,-.28,1]} s={[74,.5,82]} c="#3e4936"/>
-  <mesh rotation-x={-Math.PI/2} position={[0,-.006,7]} onClick={e=>{e.stopPropagation();walk(e.point.x,e.point.z)}} receiveShadow><planeGeometry args={[5,15]}/><meshStandardMaterial color="#a89e88"/></mesh>
-  <mesh rotation-x={-Math.PI/2} position={[0,.006,-15]} receiveShadow onClick={e=>walk(e.point.x,e.point.z)}><planeGeometry args={[22,32]}/><meshStandardMaterial color="#817563"/></mesh>
-  {[1,2,3,4,5,6,7].map(i=><Box key={i} p={[0,.006,i*1.7]} s={[4.92,.011,.021]} c="#655c4b"/>)}
-  {[-1,1].map(side=><group key={side}>
-   <Box p={[side*6.04,1.75,.02]} s={[9.9,3.5,.4]} c={stone} solid/>
-   <Box p={[side*10.96,1.65,-15.5]} s={[.25,3.3,31]} c={stone} solid/>
-   <Window x={side*5.45} z={.25} width={6.1}/>
-   <Box p={[side*7.6,.22,2.44]} s={[7,.44,1.3]} c="#494741"/>
-   {[2.4,3.9,6.8,9.1].map((z,i)=><Planter key={z} x={side*(z<7?4.5+i*.73:3.03)} z={z}/>)}
-   {[2.8,6.4,10.2].map(z=><group key={z}><Box p={[side*2.76,.38,z]} s={[.14,.75,.14]} c={dark}/><Box p={[side*2.76,.73,z]} s={[.17,.09,.17]} c="#ffe0a1" glow/></group>)}
-   <Box p={[side*6.8,3.65,.32]} s={[9.5,.35,1.5]} c="#e0d9c7"/>
-   {Array.from({length:14},(_,i)=><Box key={i} p={[side*(4.77+i*.42),1.71,.56]} s={[.09,2.45,.17]} c={wood}/>)}
-  </group>)}
-  <Box p={[0,3.5,-15.5]} s={[23,.4,32]} c="#dfd6c2"/>
-  <Box p={[-3.6,4.69,-2.45]} s={[12.8,2.65,5.15]} c="#b9ad97"/>
-  <Box p={[-3.8,6.08,-2.3]} s={[13.9,.28,5.9]} c="#e3d9c5"/>
-  <group position={[0,3,0]}><Window x={-6.2} z={.17} width={4.8}/><Window x={-.98} z={.17} width={4.15}/></group>
-  <Box p={[0,3.37,1.42]} s={[5.5,.29,2.95]} c="#ddd0b7"/>
-  <Box p={[0,3.19,2.56]} s={[4.9,.035,.08]} c="#ffe3ac" glow/>
-  <Box p={[0,2.97,0]} s={[2.22,.43,.4]} c={stone}/>
-  <Box p={[0,1.65,-31]} s={[22,3.3,.3]} c={stone} solid/>
+  {(location==='Arrival courtyard'||location==='Living Room')&&<Gardens/>}
+  {Array.from({length:10},(_,row)=>[-1,0,1].map(col=><Box key={row+','+col} p={[col*1.50,.003,1.45+row*1.38]} s={[1.487,.035,1.365]} c={(row+col)%3===0?'#baab94':'#cab79d'} surface="stone" onClick={follow}/>))}
+  <Box p={[0,.006,-15]} s={[22,.01,32]} c="#c4ab90" surface="marble" onClick={follow}/>
+  {[-2.25,2.25].map(x=><Box key={x} p={[x,.016,-16.5]} s={[.085,.009,28.1]} c="#5a4435" surface="walnut" onClick={follow}/>)}
+  <Facade/>
+  <Box p={[0,3.49,-15.5]} s={[23,.4,32]} c="#d7c8ae" surface="stone"/>
+  <Box p={[0,1.65,-31]} s={[22,3.3,.3]} c={stone} surface="stone" solid/>
   <Door p={[0,0,.21]} side={0} label="Entrance" entry open={inside} activate={()=>inside?useHouse.getState().navigate('outside'):useHouse.getState().enter()}/>
-  <group rotation-y={Math.PI/2} position={[-3.6,0,-1.8]}><Furniture x={0} z={0}/></group>
-  <Box p={[-2.32,.36,-1.66]} s={[.54,.14,1.5]} c={wood} solid/>
-  <Box p={[-3.14,.018,-1.7]} s={[3.2,.019,2.9]} c="#777763"/>
-  <Box p={[3.5,1.6,-3.3]} s={[3.2,1.25,.17]} c={dark}/>
-  <Sign p={[3.5,1.62,-3.206]} label="Welcome to HarshaVerse" width={3.06} onClick={()=>read('hub')}/>
-  <Sign p={[0,2.69,-4.5]} label="Room Directory" width={1.85} onClick={()=>read('hub')}/>
-  <Planter x={5.5} z={-2.74}/><Planter x={-7.1} z={-2.74}/>
+  <Box p={[-4.59,.023,-1.65]} s={[5.8,.024,3.03]} c="#a7937c" surface="linen" onClick={follow}/>
+  <Suspense fallback={<Cushion p={[-5.95,.42,-1.74]} s={[.95,.71,2.65]} color="#c7b396"/>}>
+   <Furnishing asset="sofa_03" p={[-5.95,0,-1.74]} size={[2.83,.85,.98]} rotation={Math.PI/2}/>
+  </Suspense>
+  <Box p={[-5.95,.365,-1.74]} s={[.98,.73,2.81]} c="#c7b396" solid visible={false}/>
+  <Armchair p={[-2.44,0,-2.66]} rotation={-1.06}/>
+  <Suspense fallback={null}><Furnishing asset="modern_coffee_table_02" p={[-4.33,0,-1.52]} size={[1.22,.48,.84]}/></Suspense>
+  <Box p={[-4.33,.23,-1.52]} s={[1.18,.47,.83]} c={wood} solid visible={false}/>
+  <Pendant p={[-4.3,2.66,-1.53]} r={.96}/><Pendant p={[-4.3,2.4,-1.53]} r={.63}/>
+  <Box p={[3.65,1.73,-3.29]} s={[4.65,3.14,.16]} c="#ac957c" surface="marble"/>
+  <Box p={[3.65,.37,-3.07]} s={[4.64,.52,.56]} c="#80583e" surface="walnut" solid/>
+  <Box p={[3.65,.096,-2.792]} s={[4.45,.025,.032]} c="#efba84" glow/>
+  <Television/>
+  <Plant p={[6.22,0,-2.86]} height={1.54}/><Plant p={[-7.6,0,-2.46]} height={1.43}/>
+  <Sign p={[0,2.69,-4.5]} label="Room Directory" width={1.65} height={.24} onClick={()=>useHouse.setState({panel:{room:'hub'}})}/>
   {[-1,1].map(side=><group key={side}>
-   <Box p={[side*11.0,.10,1.6]} s={[.3,.2,3.4]} c={stone}/>
-   {[0,1,2,3,4].map(i=><Box key={i} p={[side*6.85,1.65,-3.5-i*7]} s={[8.3,3.3,.18]} c="#bfb39c" solid/>)}
-   {Array.from({length:5},(_,i)=><Box key={i} p={[side*2.7,1.65,-3.5-i*7-(i===0?1.25:0)]} s={[.2,3.3,i===0?2.5:5]} c="#bfb39c" solid/>)}
+   <Box p={[side*10.96,1.65,-15.5]} s={[.25,3.3,31]} c={stone} surface="stone" solid/>
+   {[0,1,2,3,4].map(i=><Box key={i} p={[side*6.85,1.65,-3.5-i*7]} s={[8.3,3.3,.18]} c="#bbaa91" surface="stone" solid/>)}
+   {Array.from({length:5},(_,i)=>{
+    const z=-3.5-i*7-(i===0?1.25:0),length=i===0?2.5:5
+    return <group key={i}>
+     <Box p={[side*2.7,1.65,z]} s={[.2,3.3,length]} c="#c0ab90" surface="stone" solid/>
+     <Box p={[side*2.581,.089,z]} s={[.053,.18,length]} c="#74503a" surface="walnut"/>
+     <Box p={[side*2.57,2.72,z+.17]} s={[.095,.43,.095]} c={brass} surface="brass"/>
+     <Box p={[side*2.52,2.72,z+.17]} s={[.017,.35,.067]} c="#ffd19c" glow/>
+    </group>
+   })}
   </group>)}
   {layout.map(room=><group key={room.id}>
    <Door p={[room.side*2.7,0,room.z]} side={-room.side} label={room.name} open={openDoor===room.id} activate={()=>toggle(room.id)}/>
-   <Box p={[room.side*2.7,3.06,room.z]} s={[.2,.52,2.05]} c={stone}/>
-   {(room.id===active?.id||room.name===location)&&<Room room={room}/>}
+   <Box p={[room.side*2.7,3.06,room.z]} s={[.2,.52,2.05]} c={stone} surface="stone"/>
+   {(room.id===openDoor||room.name===location)&&<SignatureRoom room={room}/>}
   </group>)}
-  <Box p={[2.7,1.65,-28]} s={[.22,3.3,2]} c={stone} solid/>
-  {[0,1,2,3].map(i=><Box key={i} p={[0,3.25,-5-i*7]} s={[3.8,.04,.065]} c="#ffe9b8" glow/>)}
+  <Box p={[2.7,1.65,-28]} s={[.22,3.3,2]} c={stone} surface="stone" solid/>
+  {[0,1,2,3].map(i=><group key={i} position={[0,3.24,-5.5-i*7]}>
+   <Box p={[0,-.01,0]} s={[4.55,.06,5.93]} c="#d7c4a5" surface="stone"/>
+   {[-1,1].map(side=><group key={side}><Box p={[side*2.28,-.046,0]} s={[.042,.017,6.02]} c="#ffd097" glow/><Box p={[0,-.046,side*3]} s={[4.57,.017,.042]} c="#ffd097" glow/></group>)}
+  </group>)}
  </>
 }
