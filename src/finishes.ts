@@ -1,4 +1,4 @@
-import { CanvasTexture, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace } from 'three'
+import { CanvasTexture, Color, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector2 } from 'three'
 
 export type Surface='walnut'|'stone'|'marble'|'linen'|'leather'|'lawn'|'brass'|'glass'
 const cache=new Map<string,MeshStandardMaterial>()
@@ -22,21 +22,12 @@ function texture(surface:Surface,bump:boolean){
   const u=x/size*tau,v=y/size*tau,grain=hash(x,y)-.5
   const cloud=Math.sin(u*3+Math.sin(v*2))*Math.cos(v*3+.6*Math.sin(u*2))
   let value=215+cloud*12+grain*17
-  if(surface==='walnut'){
-   const curl=u*8+.82*Math.sin(v)+.28*Math.sin(v*3+u*2)
-   value=201+Math.sin(curl)*18+Math.sin(curl*4)*9+Math.sin(u*97+Math.sin(v)*.45)*7+grain*12
-  }
-  if(surface==='marble'){
-   const seam=Math.abs(Math.sin(2*u+v+.6*Math.sin(v*3)+cloud*.38))
-   value=227+cloud*15-Math.exp(-seam*14)*58-Math.exp(-seam*4)*21+grain*8
-  }
   if(surface==='linen')value=217+Math.sin(u*125)*10+Math.cos(v*124)*10+grain*18
   if(surface==='leather')value=218+cloud*9+grain*25
   if(surface==='lawn')value=178+cloud*36+grain*68
   const i=(x+y*size)*4
   pixels.data[i]=value
-  pixels.data[i+1]=value+(bump?0:surface==='walnut'?-5:0)
-  pixels.data[i+2]=value+(bump?0:surface==='walnut'?-12:0)
+  pixels.data[i+1]=pixels.data[i+2]=value
   pixels.data[i+3]=255
  }
  context.putImageData(pixels,0,0)
@@ -47,11 +38,40 @@ function texture(surface:Surface,bump:boolean){
  return map
 }
 const maps=new Map<Surface,{map:CanvasTexture,bumpMap:CanvasTexture}>()
+function scannedFinish(surface:'walnut'|'marble',tint:string){
+ const loader=new TextureLoader()
+ const load=(kind:string)=>{
+  const map=loader.load('/materials/'+surface+'-'+kind+'.jpg')
+  map.wrapS=map.wrapT=RepeatWrapping
+  map.anisotropy=4
+  return map
+ }
+ const map=load('diffuse')
+ map.colorSpace=SRGBColorSpace
+ const packed=load('arm')
+ const normalMap=load('nor_gl')
+ const material=new MeshStandardMaterial({
+  map,normalMap,aoMap:packed,roughnessMap:packed,metalnessMap:packed,
+  color:new Color(tint).lerp(new Color('#ffffff'),surface==='marble'?.66:.43),
+  normalScale:new Vector2(.65,.65),roughness:surface==='marble'?.66:.92,
+  aoMapIntensity:.64,metalness:0,envMapIntensity:.72,
+ })
+ return material
+}
+const scanned=new Map<string,MeshStandardMaterial>()
 export function finish(surface:Surface,tint?:string){
  const key=surface+(tint||'')
  const cached=cache.get(key)
  if(cached)return cached
  const [color,roughness,metalness]=palette[surface]
+ if(surface==='marble'||surface==='walnut'){
+  const base=scanned.get(surface)??scannedFinish(surface,color)
+  scanned.set(surface,base)
+  const material=base.clone()
+  material.color.set(tint??color).lerp(new Color('#ffffff'),surface==='marble'?.66:.43)
+  cache.set(key,material)
+  return material
+ }
  let detail=maps.get(surface)
  if(!detail&&surface!=='brass'&&surface!=='glass'){
   detail={map:texture(surface,false),bumpMap:texture(surface,true)}

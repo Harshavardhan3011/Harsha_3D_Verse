@@ -44,7 +44,7 @@ Source assets retain their respective ownership. The reference has no repository
 
 ## Visual overhaul preview
 
-The architecture uses original modeled glazing, balcony and canopy assemblies, path lights, planting, recessed trim and custom room furniture. Walnut, stone, marble, linen, leather and lawn patterns are generated locally for the 3D scene with shared color and bump maps and varied material roughness. Environment panels provide local reflections without downloading an HDR panorama. The three supplied boards guided the design and are excluded from the runtime assets.
+The architecture uses original modeled glazing, balcony and canopy assemblies, path lights, planting, recessed trim and custom room furniture. Stone, linen, leather and lawn patterns are generated locally. Marble and walnut use shared scanned diffuse, normal, and packed ambient occlusion, roughness and metalness maps. Environment panels provide local reflections without downloading an HDR panorama. The three supplied boards guided the design and are excluded from the runtime assets.
 
 The [Poly Haven CC0 license](https://polyhaven.com/license) covers the four imported models:
 
@@ -52,6 +52,8 @@ The [Poly Haven CC0 license](https://polyhaven.com/license) covers the four impo
 - [Modern Coffee Table 02](https://polyhaven.com/a/modern_coffee_table_02)
 - [Potted Plant 01](https://polyhaven.com/a/potted_plant_01)
 - [Sofa 03](https://polyhaven.com/a/sofa_03)
+
+The scanned material maps are [Marble 01](https://polyhaven.com/a/marble_01) by Rob Tuytel and [European Walnut Veneer 05](https://polyhaven.com/a/european_walnut_veneer_05) by Jenelle van Heerden, also distributed under CC0.
 
 The model files ship as self-contained GLBs with Meshopt compression and resized WebP material maps. Room exhibits use the existing portfolio data and original project, profile and certificate images. Reduced-motion navigation, Quick View and the WebGL fallback are available across graphics presets.
 

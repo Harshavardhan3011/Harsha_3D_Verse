@@ -39,12 +39,14 @@ function Bookcase({p,width=1.48}:{p:V,width?:number}){
   <Box p={[0,.34,.015]} s={[width,.68,.43]} c="#795337" surface="walnut" solid/>
  </group>
 }
-function Monitor({p,w=1.04,name,image,activate,bias=0}:{p:V,w?:number,name:string,image?:string,activate:()=>void,bias?:number}){
+function Monitor({p,w=1.04,name,image,activate,bias=0,wall=false}:{p:V,w?:number,name:string,image?:string,activate:()=>void,bias?:number,wall?:boolean}){
  return <group position={p} rotation-y={bias} userData={{interact:activate}}>
   <Box p={[0,.325,0]} s={[w,.55,.08]} c="#17181b"/>
-  <Box p={[0,.071,0]} s={[.085,.18,.093]} c="#252627"/>
-  <Box p={[0,.018,.03]} s={[.35,.033,.24]} c="#282b2d"/>
-  <Box p={[0,.028,.30]} s={[.53,.022,.19]} c="#252423"/>
+  {wall?<Box p={[0,.323,-.25]} s={[.26,.17,.42]} c="#262628"/>:<>
+   <Box p={[0,.071,0]} s={[.085,.18,.093]} c="#252627"/>
+   <Box p={[0,.018,.03]} s={[.35,.033,.24]} c="#282b2d"/>
+   <Box p={[0,.028,.30]} s={[.53,.022,.19]} c="#252423"/>
+  </>}
   {image?<Suspense fallback={null}><ExhibitImage p={[0,.339,.046]} src={image} width={w-.045} height={.47} activate={activate}/></Suspense>:<Sign p={[0,.375,.052]} label={name} width={w-.05} onClick={activate}/>}
   <Sign p={[0,.081,.05]} label={name} width={w*.72} height={.068} onClick={activate}/>
  </group>
@@ -75,7 +77,7 @@ export function SignatureRoom({room}:{room:typeof layout[number]}){
   </group>)}
   <pointLight position={[0,2.74,-.88]} args={['#ffd1a3',22,8,2]}/>
   <Pendant p={[0,2.81,.39]} r={room.id==='contact'?1.05:.63}/>
-  <Sign p={[0,2.99,-3.23]} label={room.name} width={2.37} height={.22} onClick={()=>open()}/>
+  {room.id!=='certificates'&&room.id!=='about'&&<Sign p={[0,2.99,-3.23]} label={room.name} width={2.37} height={.22} onClick={()=>open()}/>}
   {room.id==='about'&&<>
    <Bookcase p={[-2.75,0,-2.97]}/><Bookcase p={[2.75,0,-2.97]}/>
    <Framed p={[0,2.02,-3.18]} width={.96} height={1.29} src="/assets/profile/harsha.jpg" title="Harsha Vardhan" activate={()=>open()}/>
@@ -87,7 +89,7 @@ export function SignatureRoom({room}:{room:typeof layout[number]}){
    <Desk p={[0,0,0]} width={5.8}/>
    <Box p={[0,1.82,-.45]} s={[5.8,2.06,.12]} c="#785138" surface="walnut"/>
    <Box p={[0,2.77,-.32]} s={[5.7,.038,.12]} c="#ffce91" glow/>
-   {projects.slice(j*6,j*6+6).map((project,i)=><Monitor key={project.slug} p={[(i%3-1)*1.74,i<3?.82:1.60,.005]} w={1.55} name={project.title} image={project.images[0]} activate={()=>open(j*6+i)}/>)}
+   {projects.slice(j*6,j*6+6).map((project,i)=><Monitor key={project.slug} p={[(i%3-1)*1.74,i<3?.82:1.60,.005]} w={1.22} wall={i>=3} name={project.title} image={project.images[0]} activate={()=>open(j*6+i)}/>)}
   </group>)}
   {room.id==='skills'&&<>
    <Desk p={[.08,0,-2.72]} width={4.6}/>
